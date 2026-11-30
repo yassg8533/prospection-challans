@@ -1,5 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="YG Auto">
+<meta name="theme-color" content="#123c69">
+
 <title>Prospection Challans 85300</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -13,6 +19,12 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{flex:1;text-align:center;padding:10px 4px 8px;color:var(--mut);text-decoration:none;font-size:12px;font-weight:600}
+.tabs a b{display:block;font-size:20px;line-height:1.1}.tabs a.on{color:var(--acc)}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header.band{padding-top:calc(clamp(20px,3vw,40px) + env(safe-area-inset-top))}
+
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
 header.band{background:var(--navy);color:#fff}
@@ -100,6 +112,7 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--acc) 8
 <p class="note" id="stamp"></p><p class="note"><button class="b" id="logout">Se déconnecter</button></p>
 <p class="note">Cote = médiane des annonces de professionnels en France pour le même modèle, la même énergie et la même boîte, à ±1 an, kilométrage proche et puissance ±10 %, corrigée du kilométrage (hors ID Auto / AE Diffusion). Statuts et notes synchronisés sur tous tes appareils.</p>
 </div></main>
+<nav class="tabs"><a href="index.html" class="on"><b>🔎</b>Prospection</a><a href="scan.html#entree"><b>📥</b>Entrée mandat</a><a href="scan.html#sortie"><b>📤</b>Sortie mandat</a></nav>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -225,6 +238,7 @@ async function loadAll(){
 }
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='Connexion…';const {error}=await SB.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(error){$('#lerr').textContent='Identifiants incorrects';return}$('#login').hidden=true;loadAll();});
 $('#logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 SB.auth.getSession().then(({data})=>{if(data.session)loadAll();else{$('#login').hidden=false;$('#h').textContent='Connexion requise';}});
 }
 </script></body></html>
