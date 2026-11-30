@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prospection Challans 85300</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: carnet de prospection d'un commercial VO de Challans, direct et chiffré
+   IDEA: le registre des entrées du jour : chaque matin, les voitures arrivées en ville, leur cote et l'opportunité
+   PICTURE: la file des véhicules avec photo, écart € coloré et verdict de prospection
+   COLOUR and TYPE: bleu nuit Vendée, orange d'action, vert/rouge pour l'écart ; Archivo
+   LAYOUT: bandeau chiffres du jour, onglets (Du jour, Tous, Historique, Disparues), cartes horizontales */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f8,#0e141a);--card:light-dark(#fff,#16202a);--ink:light-dark(#121a22,#e8eef3);--mut:light-dark(#5b6873,#93a2ae);--line:light-dark(#dde3e8,#26323d);--navy:#123c69;--acc:#ff6b2c;--ok:light-dark(#0b7a5b,#3fc79a);--warn:light-dark(#a15c00,#f0a84a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header.band{background:var(--navy);color:#fff}
+h1{font-size:clamp(28px,4.5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:#c9d7e6;max-width:70ch;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:18px}
+.kpi{background:rgba(255,255,255,.08);border-radius:10px;padding:12px 14px}.kpi b{display:block;font-size:clamp(22px,3vw,30px);font-weight:800}.kpi span{font-size:13px;color:#c9d7e6}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+nav button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 16px;font:600 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+nav button.on{background:#fff;color:var(--navy)}
+.wrap{max-width:1240px;margin:0 auto}
+details.set{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-bottom:14px}
+details.set summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:6px 0 14px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:4px}
+input,select,textarea{font:16px Archivo,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px;color:var(--mut);font-size:14px}
+.bar input{flex:1 1 220px}
+button.b{font:600 15px Archivo,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;cursor:pointer}
+.list{display:flex;flex-direction:column;gap:10px}
+.r{background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:150px minmax(0,1fr) 230px;gap:14px;padding:10px;align-items:start}
+.r.done{opacity:.55}
+.ph{aspect-ratio:4/3;background:var(--line);border-radius:10px;overflow:hidden;position:relative}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.new{position:absolute;left:6px;top:6px;background:var(--acc);color:#fff;font-size:12px;font-weight:800;padding:2px 7px;border-radius:6px}
+.r h3{margin:0 0 2px;font-size:17px;line-height:1.25}
+.meta{font-size:14px;color:var(--mut)}
+.nums{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mut)}.nums b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
+.verd{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:14px;border-left:4px solid currentColor;background:color-mix(in srgb,currentColor 8%,transparent)}
+.verd b{font-weight:800}
+.pill{font-size:12.5px;padding:3px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;display:inline-block}
+.under{color:var(--ok)}.in{color:var(--mut)}.over{color:var(--warn)}.wayover{color:var(--bad)}
+.side{display:flex;flex-direction:column;gap:8px}
+.side a{text-align:center;background:var(--navy);color:#fff;text-decoration:none;font-weight:600;padding:10px;border-radius:10px;min-height:44px}
+:root[data-theme=dark] .side a{background:#2b5d93}
+.side textarea{min-height:44px;resize:vertical;font-size:14px}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);max-width:80ch}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:14.5px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mut)}
+td.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+@media(max-width:760px){.r{grid-template-columns:110px minmax(0,1fr)}.side{grid-column:1/-1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div id="login" hidden style="position:fixed;inset:0;background:var(--navy);display:grid;place-items:center;z-index:50;padding:20px"><form id="lf" style="background:var(--card);color:var(--ink);padding:28px;border-radius:16px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px"><h2 style="margin:0;font-size:26px">Prospection Challans</h2><p class="note" style="margin:0">Connexion réservée.</p><label>E-mail<input id="le" type="email" autocomplete="username" required></label><label>Mot de passe<input id="lp" type="password" autocomplete="current-password" required></label><button class="b" style="background:var(--acc);color:#fff;border:0">Se connecter</button><span class="note" id="lerr"></span></form></div>
+<header class="band"><div class="wrap">
+<h1 id="h">Chargement…</h1>
+<p class="sub" id="subt">Voitures vendues par des particuliers à Challans (85300) uniquement, cotées sur le marché pro national, avec l'écart en € et l'intérêt de prospection.</p>
+<div class="kpis" id="kpis"></div>
+<nav><button data-v="tous" class="on">Toutes les annonces</button><button data-v="jour">Entrées du jour</button><button data-v="suivi">Suivi contacts</button><button data-v="hist">Historique par jour</button><button data-v="gone">Vendues / retirées</button></nav>
+</div></header>
+<main class="band"><div class="wrap">
+<section id="v-list">
+<details class="set"><summary>Filtres</summary><div class="grid">
+<label>Intérêt<select id="fi"><option value="">Tous</option><option value="3">Prioritaires</option><option value="2">Intéressants et +</option></select></label>
+<label>Position marché<select id="pos"><option value="">Toutes</option><option value="over">Au-dessus de la cote</option><option value="in">Dans la cote</option><option value="under">Sous la cote</option><option value="nc">Non cotées</option></select></label>
+<label>Prix min (€)<input id="pmin" type="number" step="500" value=""></label>
+<label>Prix max (€)<input id="pmax" type="number" step="1000" value=""></label>
+<label>Année mini<input id="ymin" type="number" value=""></label>
+<label>Statut<select id="st"><option value="">Tous</option><option value="todo">À contacter</option><option value="msg">Message envoyé</option><option value="rel">Relancé</option><option value="rep">Réponse reçue</option><option value="call">Appelé</option><option value="rdv">RDV / mandat</option><option value="buy">Acheté</option><option value="no">Pas intéressé</option></select></label>
+</div></details>
+<div class="bar"><input id="q" type="search" placeholder="Marque, modèle…"><select id="sort"><option value="score">Tri : intérêt de prospection</option><option value="ecart">Tri : écart € (plus cher d'abord)</option><option value="under">Tri : sous la cote d'abord</option><option value="new">Tri : plus récentes</option><option value="price">Tri : prix</option></select><button class="b" id="copy">Copier la liste</button><span id="cnt"></span></div>
+<div class="list" id="list"></div>
+</section>
+<section id="v-suivi" hidden>
+<p class="note">Toutes les annonces contactées. « À relancer » = message envoyé ou relance faite il y a 3 jours ou plus, sans réponse.</p>
+<div id="suivi"></div>
+</section>
+<section id="v-hist" hidden>
+<p class="note">Chaque ligne est un jour : voitures arrivées à Challans (date de mise en ligne), baisses de prix et annonces disparues relevées par les mises à jour. Clique un jour pour voir ses entrées.</p>
+<table class="stack" id="ht"><thead><tr><th>Jour</th><th>Entrées</th><th>Dont prioritaires</th><th>Baisses de prix</th><th>Disparues</th></tr></thead><tbody></tbody></table>
+</section>
+<section id="v-gone" hidden>
+<p class="note">Annonces présentes lors d'une mise à jour précédente et absentes ensuite : vendues ou retirées. Utile pour savoir ce qui part vite à Challans.</p>
+<table class="stack" id="gt"><thead><tr><th>Véhicule</th><th>Dernier prix</th><th>Cote</th><th>En ligne</th><th>Disparue le</th></tr></thead><tbody></tbody></table>
+</section>
+<details class="set" id="tpl"><summary>Mes modèles de messages</summary><div class="grid" style="grid-template-columns:minmax(0,1fr)">
+<label>Message dépôt-vente / mandat (voitures au prix ou trop chères)<textarea id="t1" rows="6"></textarea></label>
+<label>Message achat (voitures sous la cote)<textarea id="t2" rows="5"></textarea></label>
+<label>Message de relance<textarea id="t3" rows="4"></textarea></label>
+<p class="note" style="margin:0">Variables : {modele}, {annee}, {km}, {prix}. Enregistré sur cet appareil.</p>
+</div></details>
+<details class="set" id="upd"><summary>Mettre à jour les données</summary><div style="padding:6px 0 14px;display:flex;flex-direction:column;gap:8px"><label>Coller ici la mise à jour copiée depuis Leboncoin (Ctrl+V)<textarea id="paste" rows="2" placeholder="Clique ici puis Ctrl+V"></textarea></label><label>ou choisir le fichier<input id="file" type="file" accept=".json,application/json"></label><span class="note" id="upst"></span></div></details>
+<p class="note" id="stamp"></p><p class="note"><button class="b" id="logout">Se déconnecter</button></p>
+<p class="note">Cote = médiane des annonces de professionnels en France pour le même modèle, la même énergie et la même boîte, à ±1 an, kilométrage proche et puissance ±10 %, corrigée du kilométrage (hors ID Auto / AE Diffusion). Statuts et notes synchronisés sur tous tes appareils.</p>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>n==null?'–':Math.round(n).toLocaleString('fr-FR')+' €';
+const sg=n=>n==null?'–':(n>0?'+':'')+Math.round(n).toLocaleString('fr-FR')+' €';
+const okUrl=u=>/^https:\/\//.test(u||'')?u:'#';
+const iso=d=>d.toISOString().slice(0,10);
+const frd=s=>{const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+let D=[],J={},S={},HS={ads:{},days:{}},view='tous',dayF=null;
+try{S=JSON.parse(localStorage.getItem('prospCh2')||'{}')}catch(e){}
+const saveS=()=>{try{localStorage.setItem('prospCh2',JSON.stringify(S))}catch(e){}};
+const stL={todo:'À contacter',msg:'Message envoyé',rel:'Relancé',rep:'Réponse reçue',call:'Appelé',rdv:'RDV / mandat',buy:'Acheté',no:'Pas intéressé'};
+const posOf=d=>{if(d.ref==null)return['nc','Non cotée','in'];const e=d.p-d.ref;if(e>Math.max(1500,d.ref*.12))return['over','Très au-dessus','wayover'];if(e>Math.max(500,d.ref*.04))return['over','Au-dessus','over'];if(e<-Math.max(500,d.ref*.05))return['under','Sous la cote','under'];return['in','Dans la cote','in']};
+function verdict(d){
+ const e=d.ref==null?null:d.p-d.ref, a=d.age;
+ if(d.ref==null)return {lv:1,sc:10,c:'in',t:'À évaluer',x:'Pas assez d\'annonces pros comparables : cote à faire à la main.'};
+ if(d.bad)return {lv:1,sc:5,c:'in',t:'Hors cible',x:'Annonce mentionnant « '+d.bad+' » : véhicule à problème.'};
+ if(d.p<d.ref*0.45)return {lv:1,sc:20,c:'in',t:'Prix anormalement bas',x:'Moins de la moitié de la cote : état, papiers ou arnaque à vérifier avant d\'appeler.'};
+ if(d.risk)return {lv:1,sc:15,c:'in',t:'Peu intéressant',x:'Moteur à risque ('+d.risk+') : difficile à revendre avec garantie.'};
+ if(e<=-800)return {lv:3,sc:90+Math.min(9,-e/1000),c:'under',t:'Achat-revente : à saisir',x:'Affiché '+eur(-e)+' sous la cote. Appeler vite pour une reprise ou un achat.'};
+ if(e>Math.max(1500,d.ref*.12)&&a>=21)return {lv:3,sc:80+Math.min(9,a/10),c:'wayover',t:'Vendeur bloqué : proposer le dépôt-vente',x:'En ligne depuis '+a+' j et '+eur(e)+' au-dessus du marché. Argument : on vend au bon prix, plus vite, avec garantie.'};
+ if(e>Math.max(500,d.ref*.04)&&a>=14)return {lv:2,sc:60+Math.min(9,a/10),c:'over',t:'À relancer : prix trop haut',x:eur(e)+' au-dessus de la cote depuis '+a+' j. Le vendeur commence à douter.'};
+ if(e>Math.max(500,d.ref*.04))return {lv:2,sc:45,c:'over',t:'Trop cher, annonce récente',x:'Laisser mûrir quelques jours puis relancer avec la cote.'};
+ return {lv:2,sc:55+(a>=21?10:0),c:'in',t:'Mandat possible',x:'Prix cohérent ('+sg(e)+'). Proposer le dépôt-vente pour lui éviter appels et essais.'};
+}
+const ids=['fi','pos','pmin','pmax','ymin','st','q','sort'];
+try{const f=JSON.parse(localStorage.getItem('prospCh2F')||'{}');ids.forEach(i=>{if(f[i]!=null)$('#'+i).value=f[i]})}catch(e){}
+let cur=[];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dd=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+const TPL0={t1:"Bonjour,\nJe suis Yassir, conseiller à l'agence ID Auto de La Garnache, à côté de Challans. J'ai vu votre {modele} de {annee}.\nNous vendons des véhicules de particuliers en dépôt-vente : nous gérons l'annonce, les appels, les essais et les démarches, et l'acheteur repart avec une garantie.\nSeriez-vous disponible pour en parler quelques minutes ?\nBonne journée,\nYassir – ID Auto",t2:"Bonjour,\nVotre {modele} de {annee} ({km} km) est-elle toujours disponible ?\nJe suis professionnel de l'automobile sur Challans et je peux me déplacer rapidement pour la voir.\nBonne journée,\nYassir",t3:"Bonjour,\nJe me permets de revenir vers vous au sujet de votre {modele}. Est-elle toujours en vente ? Je reste disponible si vous souhaitez en discuter.\nBonne journée,\nYassir – ID Auto"};
+let TPL={...TPL0};try{TPL={...TPL0,...JSON.parse(localStorage.getItem('prospTpl')||'{}')}}catch(e){}
+['t1','t2','t3'].forEach(k=>{const e=$('#'+k);e.value=TPL[k];e.addEventListener('input',()=>{TPL[k]=e.value;try{localStorage.setItem('prospTpl',JSON.stringify(TPL))}catch(x){}})});
+const fill=(t,d)=>t.replace(/\{modele\}/g,d.bl+' '+d.ml).replace(/\{annee\}/g,d.y).replace(/\{km\}/g,(d.km||0).toLocaleString('fr-FR')).replace(/\{prix\}/g,Math.round(d.p).toLocaleString('fr-FR')+' €');
+const tplFor=d=>{const s=S[d.id]||{};if(s.m)return TPL.t3;return (d.ref!=null&&d.p<d.ref-800)?TPL.t2:TPL.t1};
+const suiviTxt=s=>{if(!s)return '';let t=[];if(s.m)t.push('Message le '+frd(s.m));if(s.l)t.push('relance le '+frd(s.l));if(s.r)t.push('réponse le '+frd(s.r));const last=s.l||s.m;if(last&&!s.r){const n=dd(last,today());t.push(n>=3?'<b class="wayover">sans réponse depuis '+n+' j : relancer</b>':'sans réponse depuis '+n+' j');}return t.join(' · ')};
+function rows(){return D.map(d=>({...d,e:d.ref!=null?d.p-d.ref:null,P:posOf(d),V:verdict(d),S:(S[d.id]||{}).s||'todo',drop:(HS.ads[d.id]&&HS.ads[d.id].p0>d.p)?HS.ads[d.id].p0-d.p:0}));}
+function kpis(){
+ const today=J.day,R=rows(),nw=R.filter(d=>(d.pub||'').slice(0,10)==today);
+ $('#kpis').innerHTML=[[R.length,'annonces à Challans'],[nw.length,'entrées le '+frd(today)],[R.filter(d=>d.V.lv==3).length,'prioritaires'],[R.filter(d=>d.P[0]=='over').length,'au-dessus de la cote'],[R.filter(d=>d.P[0]=='under').length,'sous la cote'],[R.filter(d=>{const s=S[d.id]||{};const l=s.l||s.m;return l&&!s.r&&dd(l,today())>=3&&!['rdv','buy','no'].includes(d.S)}).length,'à relancer'],[R.filter(d=>d.S=='rdv'||d.S=='buy').length,'RDV / achats']].map(k=>'<div class="kpi"><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div>').join('');
+}
+function render(){
+ if(!D.length)return;
+ try{const f={};ids.forEach(i=>f[i]=$('#'+i).value);localStorage.setItem('prospCh2F',JSON.stringify(f))}catch(e){}
+ kpis();
+ const fi=+$('#fi').value||0,pos=$('#pos').value,pmin=+$('#pmin').value||0,pmax=+$('#pmax').value||1e9,ymin=+$('#ymin').value||0,st=$('#st').value,q=$('#q').value.toLowerCase().trim();
+ let L=rows();
+ const day=view=='jour'?(dayF||J.day):null;
+ if(day)L=L.filter(d=>(d.pub||'').slice(0,10)==day||(d.drop&&HS.ads[d.id]&&HS.ads[d.id].pd==day));
+ L=L.filter(d=>d.V.lv>=fi&&d.p>=pmin&&d.p<=pmax&&d.y>=ymin&&(!pos||d.P[0]==pos)&&(!st||d.S==st)&&(!q||(d.t+' '+d.bl+' '+d.ml).toLowerCase().includes(q)));
+ L.sort({score:(a,b)=>b.V.sc-a.V.sc,ecart:(a,b)=>(b.e??-1e9)-(a.e??-1e9),under:(a,b)=>(a.e??1e9)-(b.e??1e9),new:(a,b)=>(b.pub||'').localeCompare(a.pub||''),price:(a,b)=>a.p-b.p}[$('#sort').value]);
+ cur=L;
+ $('#cnt').textContent=L.length+' annonce'+(L.length>1?'s':'');
+ $('#h').textContent=day?(L.length?L.length+' voiture'+(L.length>1?'s':'')+' entrée'+(L.length>1?'s':'')+' à Challans le '+frd(day):'Aucune entrée à Challans le '+frd(day)):L.length+' voitures de particuliers à prospecter à Challans';
+ $('#list').innerHTML=L.length?L.map(d=>{const s=S[d.id]||{};const isNew=(d.pub||'').slice(0,10)==J.day;return '<article class="r'+(d.S=='no'?' done':'')+'"><div class="ph">'+(d.im?'<img loading="lazy" alt="" src="'+esc(d.im)+'">':'')+(isNew?'<span class="new">Nouveau</span>':'')+'</div><div><h3>'+esc(d.bl+' '+d.ml)+' · '+esc(d.y)+'</h3><div class="meta">'+esc((d.km||0).toLocaleString('fr-FR'))+' km · '+esc(d.fl)+' · '+esc(d.gbl)+(d.hp?' · '+esc(d.hp)+' ch':'')+'</div><div class="meta">'+esc(d.t)+'</div><div class="meta">Mise en ligne le '+esc(frd((d.pub||'').slice(0,10)))+' ('+esc(d.age)+' j)'+(d.drop?' · <span class="under">baisse de '+esc(eur(d.drop))+'</span>':'')+'</div>'
+ +'<div class="nums"><div>Prix<b>'+esc(eur(d.p))+'</b></div><div>Cote marché<b>'+esc(eur(d.ref))+'</b></div><div>Écart<b class="'+esc(d.P[2])+'">'+esc(sg(d.e))+'</b></div><div>Position<b><span class="pill '+esc(d.P[2])+'">'+esc(d.P[1])+'</span></b></div>'+(d.n?'<div>Comparables<b>'+esc(d.n)+'</b></div>':'')+'</div>'
+ +'<div class="verd '+esc(d.V.c)+'"><b>'+esc(d.V.t)+'</b> — '+esc(d.V.x)+'</div></div>'
+ +(s.m||s.r?'<div class="meta" style="margin-top:6px">'+suiviTxt(s)+'</div>':'')+'<div class="side"><a href="'+esc(okUrl(d.url))+'" target="_blank" rel="noopener" class="contact" data-id="'+esc(d.id)+'" style="background:var(--acc)">'+(s.m?'Copier la relance + ouvrir':'Copier le message + ouvrir')+'</a><div style="display:flex;gap:6px"><button class="b act" data-a="m" data-id="'+esc(d.id)+'" style="flex:1;font-size:13px;padding:8px">'+(s.m?'✓ Relancé':'✓ Message envoyé')+'</button><button class="b act" data-a="r" data-id="'+esc(d.id)+'" style="flex:1;font-size:13px;padding:8px">✓ Réponse</button></div><a href="'+esc(okUrl(d.url))+'" target="_blank" rel="noopener" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Ouvrir l\'annonce</a><select data-id="'+esc(d.id)+'" class="sst">'+Object.entries(stL).map(([k,v])=>'<option value="'+k+'"'+(d.S==k?' selected':'')+'>'+v+'</option>').join('')+'</select><textarea data-id="'+esc(d.id)+'" class="snote" placeholder="Note d\'appel…">'+esc(s.n||'')+'</textarea></div></article>'}).join(''):'<div class="empty">'+(day?'Pas de nouvelle voiture ce jour-là.':'Aucune annonce avec ces filtres.')+'</div>';
+}
+function renderHist(){
+ const days={};const R=rows();
+ R.forEach(d=>{const k=(d.pub||'').slice(0,10);if(!k)return;(days[k]=days[k]||{n:0,p:0,dr:0,g:0}).n++;if(d.V.lv==3)days[k].p++;});
+ Object.values(HS.ads).forEach(a=>{if(a.pd)(days[a.pd]=days[a.pd]||{n:0,p:0,dr:0,g:0}).dr++;if(a.g)(days[a.g]=days[a.g]||{n:0,p:0,dr:0,g:0}).g++;});
+ const K=Object.keys(days).sort().reverse().slice(0,90);
+ $('#ht tbody').innerHTML=K.map(k=>'<tr class="click" data-d="'+esc(k)+'"><td>'+esc(frd(k))+'</td><td class="n">'+esc(days[k].n)+'</td><td class="n">'+esc(days[k].p)+'</td><td class="n">'+esc(days[k].dr)+'</td><td class="n">'+esc(days[k].g)+'</td></tr>').join('');
+ const G=Object.entries(HS.ads).filter(([i,a])=>a.g).sort((a,b)=>b[1].g.localeCompare(a[1].g));
+ $('#gt tbody').innerHTML=G.length?G.map(([i,a])=>'<tr><td>'+esc(a.l)+'</td><td class="n">'+esc(eur(a.pl))+'</td><td class="n">'+esc(eur(a.ref))+'</td><td class="n">'+esc(a.f?Math.max(1,Math.round((new Date(a.g)-new Date(a.f))/864e5))+' j':'–')+'</td><td class="n">'+esc(frd(a.g))+'</td></tr>').join(''):'<tr><td colspan="5">Rien encore : les ventes apparaîtront à partir de la prochaine mise à jour.</td></tr>';
+}
+$('#ht').addEventListener('click',e=>{const tr=e.target.closest('tr[data-d]');if(!tr)return;dayF=tr.dataset.d;show('jour');});
+function renderSuivi(){
+ const R=rows().filter(d=>d.S!='todo'||(S[d.id]||{}).m);const t=today();
+ const grp=[['À relancer',d=>{const s=S[d.id]||{};const last=s.l||s.m;return last&&!s.r&&dd(last,t)>=3&&!['rdv','buy','no'].includes(d.S)}],['En attente de réponse',d=>{const s=S[d.id]||{};const last=s.l||s.m;return last&&!s.r&&dd(last,t)<3&&!['rdv','buy','no'].includes(d.S)}],['Réponses reçues',d=>d.S=='rep'||(S[d.id]||{}).r&&!['rdv','buy','no'].includes(d.S)],['Appelés',d=>d.S=='call'&&!(S[d.id]||{}).m],['RDV / mandats',d=>d.S=='rdv'],['Achetés',d=>d.S=='buy'],['Pas intéressés',d=>d.S=='no']];
+ const used=new Set();
+ $('#suivi').innerHTML=grp.map(([n,f])=>{const L=R.filter(d=>!used.has(d.id)&&f(d));L.forEach(d=>used.add(d.id));return '<h3 style="margin:18px 0 8px">'+esc(n)+' ('+L.length+')</h3>'+(L.length?'<table class="stack"><thead><tr><th>Véhicule</th><th>Prix</th><th>Écart</th><th>Suivi</th><th>Annonce</th></tr></thead><tbody>'+L.map(d=>'<tr><td>'+esc(d.bl+' '+d.ml+' '+d.y)+'</td><td class="n">'+esc(eur(d.p))+'</td><td class="n">'+esc(sg(d.e))+'</td><td>'+suiviTxt(S[d.id])+'</td><td><a href="'+esc(okUrl(d.url))+'" target="_blank" rel="noopener">Ouvrir</a></td></tr>').join('')+'</tbody></table>':'<p class="note">Aucune.</p>')}).join('');
+ $('#h').textContent=R.length+' vendeur'+(R.length>1?'s':'')+' contacté'+(R.length>1?'s':'')+' à Challans';
+}
+function show(v){view=v;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v==v));$('#v-list').hidden=!(v=='jour'||v=='tous');$('#v-hist').hidden=v!='hist';$('#v-gone').hidden=v!='gone';$('#v-suivi').hidden=v!='suivi';if(v=='suivi'){renderSuivi();return}if(v=='tous')dayF=null;if(v=='hist'||v=='gone'){renderHist();$('#h').textContent=v=='hist'?'Historique des entrées à Challans':'Voitures vendues ou retirées à Challans';}else render();}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v=='jour')dayF=null;show(b.dataset.v)});
+const pushS=async id=>{if(!SB)return;try{await SB.from('notes').upsert({ad_id:String(id),status:(S[id]||{}).s||'todo',note:JSON.stringify({t:(S[id]||{}).n||'',m:(S[id]||{}).m||'',r:(S[id]||{}).r||'',l:(S[id]||{}).l||''}),updated_at:new Date().toISOString()})}catch(e){}};
+let nt={};
+document.addEventListener('click',async e=>{const c=e.target.closest('a.contact');if(c){const d=D.find(x=>String(x.id)==c.dataset.id);if(d){try{await navigator.clipboard.writeText(fill(tplFor(d),d));c.textContent='Message copié ✓ — colle-le dans Leboncoin'}catch(x){}}return}
+ const b=e.target.closest('button.act');if(!b)return;const id=b.dataset.id,o=S[id]=S[id]||{};const t=today();
+ if(b.dataset.a=='m'){if(o.m){o.l=t;o.s='rel'}else{o.m=t;o.s='msg'}}else{o.r=t;o.s='rep'}
+ saveS();await pushS(id);view=='suivi'?renderSuivi():render();});
+$('#list').addEventListener('change',e=>{const t=e.target;if(t.classList.contains('sst')){(S[t.dataset.id]=S[t.dataset.id]||{}).s=t.value;saveS();pushS(t.dataset.id);render();}});
+$('#list').addEventListener('input',e=>{const t=e.target;if(t.classList.contains('snote')){(S[t.dataset.id]=S[t.dataset.id]||{}).n=t.value;saveS();clearTimeout(nt[t.dataset.id]);nt[t.dataset.id]=setTimeout(()=>pushS(t.dataset.id),1200);}});
+ids.forEach(i=>$('#'+i).addEventListener('input',render));
+$('#copy').onclick=async()=>{const txt=cur.map(d=>[d.bl+' '+d.ml,d.y,(d.km||0)+' km',d.p+' €','cote '+(d.ref??'–'),'écart '+sg(d.e),d.V.t,d.url].join(' | ')).join('\n');try{await navigator.clipboard.writeText(txt);$('#copy').textContent='Copié ✓'}catch(e){$('#copy').textContent='Copie refusée'}setTimeout(()=>$('#copy').textContent='Copier la liste',2000)};
+function ingest(j){D=j.P;J=j;$('#stamp').textContent='Relevé Leboncoin du '+frd(j.day)+' · '+j.P.length+' annonces de particuliers à Challans (85300).';show(view);}
+// historique : compare avec la mise à jour précédente
+function mergeHist(j){
+ const H=JSON.parse(JSON.stringify(HS||{ads:{},days:{}}));H.ads=H.ads||{};const today=j.day,cur=new Set(j.P.map(d=>String(d.id)));
+ j.P.forEach(d=>{const k=String(d.id),a=H.ads[k];const lab=d.bl+' '+d.ml+' '+d.y+' · '+(d.km||0).toLocaleString('fr-FR')+' km';
+  if(!a)H.ads[k]={f:(d.pub||today).slice(0,10),p0:d.p,pl:d.p,ref:d.ref,l:lab};
+  else{if(d.p<a.pl){a.pd=today;}a.pl=d.p;a.ref=d.ref;a.l=lab;delete a.g;}});
+ Object.entries(H.ads).forEach(([k,a])=>{if(!cur.has(k)&&!a.g)a.g=today;if(a.g&&(new Date(today)-new Date(a.g))/864e5>120)delete H.ads[k];});
+ return H;
+}
+const st=$('#upst');
+async function ingestText(txt){
+ let j;try{j=JSON.parse(txt)}catch(e){st.textContent='Contenu collé illisible (JSON attendu).';return}
+ if(j.kind!=='challans'){st.textContent='Ce collage n\'est pas pour cet outil.';return}
+ const H=mergeHist(j);HS=H;ingest(j);
+ try{st.textContent='Enregistrement…';let r=await SB.from('snapshots').upsert({day:j.day,data:j});if(r.error)throw r.error;r=await SB.from('hist').upsert({id:1,data:H});if(r.error)throw r.error;
+  const old=new Date(new Date(j.day)-14*864e5).toISOString().slice(0,10);await SB.from('snapshots').delete().lt('day',old);
+  st.textContent='Données du '+frd(j.day)+' enregistrées ✓';}catch(e){st.textContent='Affiché, mais pas enregistré : '+(e.message||e)}
+}
+$('#paste').addEventListener('paste',e=>{e.preventDefault();const t=e.clipboardData.getData('text');$('#paste').value='';st.textContent='Lecture de '+Math.round(t.length/1024)+' Ko…';setTimeout(()=>ingestText(t),30)});
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(f)ingestText(await f.text())});
+const parseN=r=>{let o={};try{o=JSON.parse(r.note||'{}');if(typeof o!=='object'||!o)o={t:r.note}}catch(e){o={t:r.note}}return {s:r.status,n:o.t||'',m:o.m||'',r:o.r||'',l:o.l||''}};
+const SB=window.supabase.createClient('https://mqkcvwyahymopsnqkscm.supabase.co','sb_publishable_ue68tpfyFSiaxNzRyTB34A_ImM2xOtz');
+async function loadAll(){
+ $('#h').textContent='Chargement…';
+ try{
+  const [n,h,sn]=await Promise.all([SB.from('notes').select('*'),SB.from('hist').select('data').eq('id',1).maybeSingle(),SB.from('snapshots').select('data').order('day',{ascending:false}).limit(1).maybeSingle()]);
+  if(n.error)throw n.error;
+  (n.data||[]).forEach(r=>{S[r.ad_id]=parseN(r)});saveS();
+  if(h.data&&h.data.data)HS=h.data.data;
+  if(sn.data&&sn.data.data)ingest(sn.data.data);else{$('#h').textContent='Aucune donnée : colle une mise à jour en bas de page';$('#upd').open=true;}
+  SB.channel('notes').on('postgres_changes',{event:'*',schema:'public',table:'notes'},p=>{const r=p.new;if(r&&r.ad_id){S[r.ad_id]=parseN(r);saveS();if(!(document.activeElement&&document.activeElement.classList.contains('snote')))render();}}).subscribe();
+ }catch(e){$('#h').textContent='Erreur de chargement : '+(e.message||e)}
+}
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='Connexion…';const {error}=await SB.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(error){$('#lerr').textContent='Identifiants incorrects';return}$('#login').hidden=true;loadAll();});
+$('#logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
+SB.auth.getSession().then(({data})=>{if(data.session)loadAll();else{$('#login').hidden=false;$('#h').textContent='Connexion requise';}});
+}
+</script></body></html>
