@@ -14,7 +14,7 @@
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-header{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
+header{position:relative;background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
 header h1{margin:0;font-size:24px;line-height:1.15}
 header p{margin:4px 0 0;color:#c9d7e6;font-size:14px}
 main{padding:14px;max-width:760px;margin:0 auto}
@@ -55,7 +55,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)
 #ed button.pri{background:var(--acc)}
 #busy{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-weight:600;text-align:center;padding:20px}
 </style></head><body>
-<header><h1 id="ht">Dossiers mandats</h1><p id="hs">Scanne les documents d'entrée et de sortie, un PDF par dossier. Tout reste sur ce téléphone.</p></header>
+<header><h1 id="ht">Dossiers mandats</h1><p id="ver" style="position:absolute;right:12px;top:calc(8px + env(safe-area-inset-top));margin:0;font-size:11px;color:#c9d7e6">v4</p><p id="hs">Scanne les documents d'entrée et de sortie, un PDF par dossier. Tout reste sur ce téléphone.</p></header>
 <main>
 <!-- liste des dossiers -->
 <section id="vList">
@@ -87,7 +87,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)
 
 <!-- éditeur de page -->
 <div id="ed" hidden>
- <div class="top"><button id="eCancel" style="background:transparent;color:#fff;border:0">Annuler</button><span id="eTitle" style="font-weight:600">Ajuster</span><button id="eDelete" hidden style="background:transparent;color:#ff8a80;border:0">Supprimer</button></div>
+ <div class="top"><button id="eCancel" style="background:transparent;color:#fff;border:0">Annuler</button><span id="eTitle" style="font-weight:600">Ajuster</span><button id="ePrev" hidden style="background:transparent;color:#fff;border:0">Aperçu</button><button id="eDelete" hidden style="background:transparent;color:#ff8a80;border:0">Supprimer</button></div>
  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
  <div class="bar">
   <div class="row"><button data-f="scan" class="on">Net</button><button data-f="nb">N&amp;B</button><button data-f="photo">Original</button><button id="eRot">↻</button><button id="eFull">Plein</button></div>
@@ -95,6 +95,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)
   <div class="row"><button class="pri" id="eOk">Valider</button><button class="pri" id="eNext">Valider + suivante</button></div>
  </div>
 </div>
+<div id="pv" hidden style="position:fixed;inset:0;z-index:95;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch"><button id="pvClose" style="position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:96">Fermer</button><img id="pvImg" alt="" style="display:block;width:200%;max-width:none"></div>
 <div id="busy" hidden>Traitement…</div>
 
 <nav class="tabs"><a href="index.html"><b>🔎</b>Prospection</a><a href="scan.html#entree" id="tE"><b>📥</b>Entrée mandat</a><a href="scan.html#sortie" id="tS"><b>📤</b>Sortie mandat</a></nav>
@@ -183,12 +184,12 @@ $('#bImp').onclick=()=>$('#fImp').click();
 let queue=[];
 $('#fCam').onchange=e=>{queue=[...e.target.files];e.target.value='';nextInQueue();};
 $('#fImp').onchange=e=>{queue=[...e.target.files];e.target.value='';nextInQueue();};
-async function nextInQueue(){const f=queue.shift();if(!f)return;busy(Wready?'Détection des bords…':'Préparation du scanner (première fois)…');try{const c=await fileToCanvas(f);const q=(await detectQuad(c))||[[0,0],[c.width,0],[c.width,c.height],[0,c.height]];busy('');openEditor({canvas:c,quad:q,filter:'scan',rot:0});}catch(err){busy('');alertBox('Photo illisible, réessaie.');}}
+async function nextInQueue(){const f=queue.shift();if(!f)return;busy(Wready?'Détection des bords…':'Préparation du scanner (première fois)…');try{const c=await fileToCanvas(f);c._src=f.size;const q=(await detectQuad(c))||[[0,0],[c.width,0],[c.width,c.height],[0,c.height]];busy('');openEditor({canvas:c,quad:q,filter:'scan',rot:0});}catch(err){busy('');alertBox('Photo illisible, réessaie.');}}
 function alertBox(t){$('#pInfo').textContent=t}
 
 /* ---------- éditeur ---------- */
 let E=null;const cvs=$('#cv'),ctx=cvs.getContext('2d');
-function openEditor(o){E=o;$('#ed').hidden=false;$('#eDelete').hidden=!o.page;$('#eMoveRow').hidden=!o.page;$('#eNext').hidden=!!o.page||queue.length>0&&false;$('#eTitle').textContent=o.page?'Retoucher la page':'Ajuster les bords';
+function openEditor(o){E=o;$('#ed').hidden=false;$('#eDelete').hidden=!o.page;$('#ePrev').hidden=!o.page;$('#eMoveRow').hidden=!o.page;$('#eNext').hidden=!!o.page||queue.length>0&&false;$('#eTitle').textContent=o.page?'Retoucher la page':'Ajuster les bords';
  document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===E.filter));drawEd();}
 function fit(){const st=$('#stage');const s=Math.min(st.clientWidth/E.canvas.width,st.clientHeight/E.canvas.height);return s;}
 function drawEd(){const s=fit();cvs.width=Math.round(E.canvas.width*s);cvs.height=Math.round(E.canvas.height*s);E.s=s;
@@ -209,10 +210,12 @@ async function saveEditor(){busy('Création de la page…');await new Promise(r=
  // garder l'original pour pouvoir retoucher
  const orig=E.page?E.page.orig:await toBlob(E.canvas,0.85);
  const p=E.page?{...E.page,blob,thumb,w:out.width,h:out.height,quad:E.quad,filter:E.filter,rot:E.rot||0}:{id:uid(),dos:cur.id,sec,blob,thumb,orig,w:out.width,h:out.height,quad:E.quad,filter:E.filter,rot:E.rot||0,ord:Date.now()};
- await putPage(p);cur.upd=Date.now();await putDos(cur);busy('');$('#ed').hidden=true;E=null;pdfFile=null;$('#share').hidden=true;await renderDos();}
+ await putPage(p);cur.upd=Date.now();await putDos(cur);busy('');$('#ed').hidden=true;const info='Dernière page : photo '+E.canvas.width+'×'+E.canvas.height+' → page '+out.width+'×'+out.height+' ('+Math.round(blob.size/1024)+' Ko).';E=null;pdfFile=null;$('#share').hidden=true;await renderDos();$('#pInfo').textContent+=' '+info;}
 $('#eOk').onclick=async()=>{await saveEditor();if(queue.length)nextInQueue();};
 $('#eNext').onclick=async()=>{await saveEditor();if(queue.length)nextInQueue();else $('#fCam').click();};
 $('#pGrid').addEventListener('click',async e=>{const b=e.target.closest('.pg');if(!b)return;const p=pages.find(x=>x.id===b.dataset.id);busy('Ouverture…');const c=await fileToCanvas(p.orig);busy('');openEditor({canvas:c,quad:p.quad,filter:p.filter,rot:p.rot,page:p});$('#eRot').textContent='↻ '+(p.rot||0)+'°';});
+$('#ePrev').onclick=()=>{const u=URL.createObjectURL(E.page.blob);$('#pvImg').src=u;$('#pv').hidden=false;$('#pv').scrollTo(0,0);};
+$('#pvClose').onclick=()=>{$('#pv').hidden=true;URL.revokeObjectURL($('#pvImg').src);};
 $('#eDelete').onclick=async()=>{await delPage(E.page.id);$('#ed').hidden=true;E=null;await renderDos();};
 async function move(dir){const P=pages.filter(p=>p.sec===sec);const i=P.findIndex(p=>p.id===E.page.id),j=i+dir;if(j<0||j>=P.length)return;const a=P[i],b=P[j];const t=a.ord;a.ord=b.ord;b.ord=t;await putPage(a);await putPage(b);E.page=a;await renderDos();}
 $('#eUp').onclick=()=>move(-1);$('#eDown').onclick=()=>move(1);
