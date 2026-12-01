@@ -52,24 +52,32 @@ function detect(img, scale) {
 function processImg(img, q, filter, rot) {
   const cv = CV; const src = matFrom(img); let dst = new cv.Mat();
   let w = Math.max(dist(q[0], q[1]), dist(q[3], q[2])), h = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
-  const s = Math.min(1, 2000 / Math.max(w, h)); w = Math.round(w * s); h = Math.round(h * s);
+  const s = Math.min(1, 2600 / Math.max(w, h)); w = Math.round(w * s); h = Math.round(h * s);
   const a = cv.matFromArray(4, 1, cv.CV_32FC2, q.flat()), b = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, w, 0, w, h, 0, h]);
   const M = cv.getPerspectiveTransform(a, b);
   cv.warpPerspective(src, dst, M, new cv.Size(w, h), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
   a.delete(); b.delete(); M.delete(); src.delete();
-  if (filter === 'scan') {
-    const ch = new cv.MatVector(); cv.split(dst, ch); const outv = new cv.MatVector();
-    const k = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7, 7));
-    for (let i = 0; i < 3; i++) {
-      const c = ch.get(i), bg = new cv.Mat(), df = new cv.Mat();
-      cv.dilate(c, bg, k); cv.medianBlur(bg, bg, 21); cv.absdiff(c, bg, df); cv.bitwise_not(df, df);
-      cv.normalize(df, df, 0, 255, cv.NORM_MINMAX); outv.push_back(df); c.delete(); bg.delete(); df.delete();
+  if (filter === 'scan' || filter === 'nb') {
+    // 1. fond du papier estimé (ombres, éclairage) puis divisé : texte noir sur fond blanc
+    const rgb = new cv.Mat(); cv.cvtColor(dst, rgb, cv.COLOR_RGBA2RGB); dst.delete();
+    const g = new cv.Mat(); cv.cvtColor(rgb, g, cv.COLOR_RGB2GRAY);
+    const sm = new cv.Mat(); cv.resize(g, sm, new cv.Size(Math.max(1, Math.round(g.cols / 4)), Math.max(1, Math.round(g.rows / 4))), 0, 0, cv.INTER_AREA);
+    const k = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5)); cv.dilate(sm, sm, k); cv.medianBlur(sm, sm, 15);
+    const bg = new cv.Mat(); cv.resize(sm, bg, new cv.Size(g.cols, g.rows), 0, 0, cv.INTER_LINEAR); cv.GaussianBlur(bg, bg, new cv.Size(0, 0), 8);
+    sm.delete(); k.delete();
+    if (filter === 'scan') {
+      const ch = new cv.MatVector(); cv.split(rgb, ch); const outv = new cv.MatVector();
+      for (let i = 0; i < 3; i++) { const c = ch.get(i), v = new cv.Mat(); cv.divide(c, bg, v, 235); outv.push_back(v); c.delete(); v.delete(); }
+      dst = new cv.Mat(); cv.merge(outv, dst); ch.delete(); outv.delete();
+    } else {
+      dst = new cv.Mat(); cv.divide(g, bg, dst, 235);
     }
-    const al = ch.get(3); outv.push_back(al); al.delete(); cv.merge(outv, dst); ch.delete(); outv.delete(); k.delete();
-  } else if (filter === 'nb') {
-    const g = new cv.Mat(); cv.cvtColor(dst, g, cv.COLOR_RGBA2GRAY);
-    cv.adaptiveThreshold(g, g, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 25, 12);
-    cv.cvtColor(g, dst, cv.COLOR_GRAY2RGBA); g.delete();
+    g.delete(); bg.delete(); rgb.delete();
+    // 2. niveaux : noir à 70, blanc à 225 (texte plus foncé, fond blanc)
+    dst.convertTo(dst, -1, 255 / 155, -70 * 255 / 155);
+    // 3. netteté (masque flou)
+    const bl = new cv.Mat(); cv.GaussianBlur(dst, bl, new cv.Size(0, 0), 1.2); cv.addWeighted(dst, 1.6, bl, -0.6, 0, dst); bl.delete();
+    if (filter === 'nb') { cv.adaptiveThreshold(dst, dst, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 41, 12); }
   }
   if (rot) { const r = new cv.Mat(); cv.rotate(dst, r, rot === 90 ? cv.ROTATE_90_CLOCKWISE : rot === 180 ? cv.ROTATE_180 : cv.ROTATE_90_COUNTERCLOCKWISE); dst.delete(); dst = r; }
   const out = toImg(dst); dst.delete(); return out;

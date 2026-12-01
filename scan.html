@@ -90,7 +90,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)
  <div class="top"><button id="eCancel" style="background:transparent;color:#fff;border:0">Annuler</button><span id="eTitle" style="font-weight:600">Ajuster</span><button id="eDelete" hidden style="background:transparent;color:#ff8a80;border:0">Supprimer</button></div>
  <div class="stage" id="stage"><canvas id="cv"></canvas></div>
  <div class="bar">
-  <div class="row"><button data-f="scan" class="on">Scan</button><button data-f="nb">N&amp;B</button><button data-f="photo">Photo</button><button id="eRot">↻</button><button id="eFull">Plein</button></div>
+  <div class="row"><button data-f="scan" class="on">Net</button><button data-f="nb">N&amp;B</button><button data-f="photo">Original</button><button id="eRot">↻</button><button id="eFull">Plein</button></div>
   <div class="row" id="eMoveRow" hidden><button id="eUp">◀ Avant</button><button id="eDown">Après ▶</button></div>
   <div class="row"><button class="pri" id="eOk">Valider</button><button class="pri" id="eNext">Valider + suivante</button></div>
  </div>
@@ -147,7 +147,7 @@ async function process(canvas,quad,filter,rot){
 const toBlob=(c,q=0.72)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 
 /* ---------- lecture photo ---------- */
-function fileToCanvas(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const s=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=e=>{URL.revokeObjectURL(u);rej(e)};im.src=u;});}
+function fileToCanvas(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const s=Math.min(1,2800/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=e=>{URL.revokeObjectURL(u);rej(e)};im.src=u;});}
 
 /* ---------- état ---------- */
 let cur=null,sec=location.hash==='#sortie'?'sortie':'entree',pages=[],pdfFile=null;
@@ -204,7 +204,7 @@ $('#eRot').onclick=()=>{E.rot=((E.rot||0)+90)%360;$('#eRot').textContent='↻ '+
 $('#eFull').onclick=()=>{const c=E.canvas;E.quad=[[0,0],[c.width,0],[c.width,c.height],[0,c.height]];drawEd();};
 $('#eCancel').onclick=()=>{$('#ed').hidden=true;E=null;queue.length&&nextInQueue();};
 async function saveEditor(){busy('Création de la page…');await new Promise(r=>setTimeout(r,30));
- const out=await process(E.canvas,E.quad,E.filter,E.rot||0);const blob=await toBlob(out,0.72);
+ const out=await process(E.canvas,E.quad,E.filter,E.rot||0);const blob=await toBlob(out,0.85);
  const t=document.createElement('canvas');const ts=240/Math.max(out.width,out.height);t.width=Math.round(out.width*ts);t.height=Math.round(out.height*ts);t.getContext('2d').drawImage(out,0,0,t.width,t.height);const thumb=await toBlob(t,0.6);
  // garder l'original pour pouvoir retoucher
  const orig=E.page?E.page.orig:await toBlob(E.canvas,0.85);
