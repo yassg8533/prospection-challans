@@ -219,7 +219,7 @@ const st=$('#upst');
 async function ingestText(txt){
  let j;try{j=JSON.parse(txt)}catch(e){st.textContent='Contenu collé illisible (JSON attendu).';return}
  if(j.kind!=='challans'){st.textContent='Ce collage n\'est pas pour cet outil.';return}
- const H=mergeHist(j);HS=H;ingest(j);
+ const H=mergeHist(j);HS=H;ingest(j);cacheSet('snap',j);cacheSet('hist',H);
  try{st.textContent='Enregistrement…';let r=await SB.from('snapshots').upsert({day:j.day,data:j});if(r.error)throw r.error;r=await SB.from('hist').upsert({id:1,data:H});if(r.error)throw r.error;
   const old=new Date(new Date(j.day)-14*864e5).toISOString().slice(0,10);await SB.from('snapshots').delete().lt('day',old);
   st.textContent='Données du '+frd(j.day)+' enregistrées ✓';}catch(e){st.textContent='Affiché, mais pas enregistré : '+(e.message||e)}
@@ -228,16 +228,36 @@ $('#paste').addEventListener('paste',e=>{e.preventDefault();const t=e.clipboardD
 $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(f)ingestText(await f.text())});
 const parseN=r=>{let o={};try{o=JSON.parse(r.note||'{}');if(typeof o!=='object'||!o)o={t:r.note}}catch(e){o={t:r.note}}return {s:r.status,n:o.t||'',m:o.m||'',r:o.r||'',l:o.l||''}};
 const SB=window.supabase.createClient('https://mqkcvwyahymopsnqkscm.supabase.co','sb_publishable_ue68tpfyFSiaxNzRyTB34A_ImM2xOtz');
-async function loadAll(){
- $('#h').textContent='Chargement…';
+// cache local du dernier relevé : affichage immédiat à l'ouverture, même avec un réseau lent
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('ygprosp',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const cacheGet=async k=>{try{const d=await idb();return await new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}};
+const cacheSet=async(k,v)=>{try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}};
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('délai dépassé (réseau lent)')),ms))]);
+let subscribed=false;
+async function loadAll(tries=0){
+ const cached=!D.length?await cacheGet('snap'):null;
+ if(cached){const ch=await cacheGet('hist');if(ch)HS=ch;ingest(cached);$('#stamp').textContent+=' · mise à jour en cours…';}
+ else if(!D.length)$('#h').textContent='Chargement des annonces…';
  try{
-  const [n,h,sn]=await Promise.all([SB.from('notes').select('*'),SB.from('hist').select('data').eq('id',1).maybeSingle(),SB.from('snapshots').select('data').order('day',{ascending:false}).limit(1).maybeSingle()]);
+  const [n,h]=await withTimeout(Promise.all([SB.from('notes').select('*'),SB.from('hist').select('data').eq('id',1).maybeSingle()]),20000);
   if(n.error)throw n.error;
   (n.data||[]).forEach(r=>{S[r.ad_id]=parseN(r)});saveS();
-  if(h.data&&h.data.data)HS=h.data.data;
-  if(sn.data&&sn.data.data)ingest(sn.data.data);else{$('#h').textContent='Aucune donnée : colle une mise à jour en bas de page';$('#upd').open=true;}
-  SB.channel('notes').on('postgres_changes',{event:'*',schema:'public',table:'notes'},p=>{const r=p.new;if(r&&r.ad_id){S[r.ad_id]=parseN(r);saveS();if(!(document.activeElement&&document.activeElement.classList.contains('snote')))render();}}).subscribe();
- }catch(e){$('#h').textContent='Erreur de chargement : '+(e.message||e)}
+  if(h.data&&h.data.data){HS=h.data.data;cacheSet('hist',HS);}
+  const day=await withTimeout(SB.from('snapshots').select('day').order('day',{ascending:false}).limit(1).maybeSingle(),15000);
+  if(day.error)throw day.error;
+  if(!day.data){$('#h').textContent='Aucune donnée : colle une mise à jour en bas de page';$('#upd').open=true;return}
+  if(!(cached&&cached.day===day.data.day&&cached.P&&cached.P.length)){
+   const sn=await withTimeout(SB.from('snapshots').select('data').eq('day',day.data.day).maybeSingle(),45000);
+   if(sn.error)throw sn.error;
+   if(sn.data&&sn.data.data){ingest(sn.data.data);cacheSet('snap',sn.data.data);}
+  }else{ingest(cached);}
+  if(!subscribed){subscribed=true;SB.channel('notes').on('postgres_changes',{event:'*',schema:'public',table:'notes'},p=>{const r=p.new;if(r&&r.ad_id){S[r.ad_id]=parseN(r);saveS();if(!(document.activeElement&&document.activeElement.classList.contains('snote')))render();}}).subscribe();}
+ }catch(e){
+  if(tries<2){setTimeout(()=>loadAll(tries+1),2000);return}
+  const msg='Erreur de chargement : '+(e.message||e);
+  if(D.length){$('#stamp').textContent+=' · '+msg+' (affichage de la dernière version enregistrée)';}
+  else{$('#h').innerHTML=esc(msg)+' <button class="b" id="retry" style="font-size:16px;vertical-align:middle">Réessayer</button>';$('#retry').onclick=()=>loadAll(0);}
+ }
 }
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='Connexion…';const {error}=await SB.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(error){$('#lerr').textContent='Identifiants incorrects';return}$('#login').hidden=true;loadAll();});
 $('#logout').onclick=async()=>{await SB.auth.signOut();location.reload()};
