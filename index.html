@@ -87,7 +87,7 @@ tr.click{cursor:pointer}tr.click:hover{background:color-mix(in srgb,var(--acc) 8
 <label>Année mini<input id="ymin" type="number" value=""></label>
 <label>Statut<select id="st"><option value="">Tous</option><option value="todo">À contacter</option><option value="msg">Message envoyé</option><option value="rel">Relancé</option><option value="rep">Réponse reçue</option><option value="call">Appelé</option><option value="rdv">RDV / mandat</option><option value="buy">Acheté</option><option value="no">Pas intéressé</option></select></label>
 </div></details>
-<div class="bar"><input id="q" type="search" placeholder="Marque, modèle…"><select id="sort"><option value="score">Tri : intérêt de prospection</option><option value="ecart">Tri : écart € (plus cher d'abord)</option><option value="under">Tri : sous la cote d'abord</option><option value="new">Tri : plus récentes</option><option value="price">Tri : prix</option></select><button class="b" id="copy">Copier la liste</button><span id="cnt"></span></div>
+<div class="bar"><input id="q" type="search" placeholder="Marque, modèle…"><select id="sort"><option value="score">Tri : intérêt de prospection</option><option value="ecart">Tri : écart € (plus cher d'abord)</option><option value="under">Tri : sous la cote d'abord</option><option value="new">Tri : annonces les plus récentes</option><option value="old">Tri : annonces les plus anciennes</option><option value="price">Tri : prix</option></select><button class="b" id="copy">Copier la liste</button><span id="cnt"></span></div>
 <div class="list" id="list"></div>
 </section>
 <section id="v-suivi" hidden>
@@ -164,7 +164,7 @@ function render(){
  const day=view=='jour'?(dayF||J.day):null;
  if(day)L=L.filter(d=>(d.pub||'').slice(0,10)==day||(d.drop&&HS.ads[d.id]&&HS.ads[d.id].pd==day));
  L=L.filter(d=>d.V.lv>=fi&&d.p>=pmin&&d.p<=pmax&&d.y>=ymin&&(!pos||d.P[0]==pos)&&(!st||d.S==st)&&(!q||(d.t+' '+d.bl+' '+d.ml).toLowerCase().includes(q)));
- L.sort({score:(a,b)=>b.V.sc-a.V.sc,ecart:(a,b)=>(b.e??-1e9)-(a.e??-1e9),under:(a,b)=>(a.e??1e9)-(b.e??1e9),new:(a,b)=>(b.pub||'').localeCompare(a.pub||''),price:(a,b)=>a.p-b.p}[$('#sort').value]);
+ L.sort({score:(a,b)=>b.V.sc-a.V.sc,ecart:(a,b)=>(b.e??-1e9)-(a.e??-1e9),under:(a,b)=>(a.e??1e9)-(b.e??1e9),new:(a,b)=>(b.pub||'').localeCompare(a.pub||''),old:(a,b)=>(a.pub||'9').localeCompare(b.pub||'9'),price:(a,b)=>a.p-b.p}[$('#sort').value]);
  cur=L;
  $('#cnt').textContent=L.length+' annonce'+(L.length>1?'s':'');
  $('#h').textContent=day?(L.length?L.length+' voiture'+(L.length>1?'s':'')+' entrée'+(L.length>1?'s':'')+' à Challans le '+frd(day):'Aucune entrée à Challans le '+frd(day)):L.length+' voitures de particuliers à prospecter à Challans';
