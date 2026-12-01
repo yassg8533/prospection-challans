@@ -152,8 +152,8 @@ const tplFor=d=>{const s=S[d.id]||{};if(s.m)return TPL.t3;return (d.ref!=null&&d
 const suiviTxt=s=>{if(!s)return '';let t=[];if(s.m)t.push('Message le '+frd(s.m));if(s.l)t.push('relance le '+frd(s.l));if(s.r)t.push('réponse le '+frd(s.r));const last=s.l||s.m;if(last&&!s.r){const n=dd(last,today());t.push(n>=3?'<b class="wayover">sans réponse depuis '+n+' j : relancer</b>':'sans réponse depuis '+n+' j');}return t.join(' · ')};
 function rows(){return D.map(d=>({...d,e:d.ref!=null?d.p-d.ref:null,P:posOf(d),V:verdict(d),S:(S[d.id]||{}).s||'todo',drop:(HS.ads[d.id]&&HS.ads[d.id].p0>d.p)?HS.ads[d.id].p0-d.p:0}));}
 function kpis(){
- const today=J.day,R=rows(),nw=R.filter(d=>(d.pub||'').slice(0,10)==today);
- $('#kpis').innerHTML=[[R.length,'annonces à Challans'],[nw.length,'entrées le '+frd(today)],[R.filter(d=>d.V.lv==3).length,'prioritaires'],[R.filter(d=>d.P[0]=='over').length,'au-dessus de la cote'],[R.filter(d=>d.P[0]=='under').length,'sous la cote'],[R.filter(d=>{const s=S[d.id]||{};const l=s.l||s.m;return l&&!s.r&&dd(l,today())>=3&&!['rdv','buy','no'].includes(d.S)}).length,'à relancer'],[R.filter(d=>d.S=='rdv'||d.S=='buy').length,'RDV / achats']].map(k=>'<div class="kpi"><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div>').join('');
+ const jday=J.day,R=rows(),nw=R.filter(d=>(d.pub||'').slice(0,10)==jday);
+ $('#kpis').innerHTML=[[R.length,'annonces à Challans'],[nw.length,'entrées le '+frd(jday)],[R.filter(d=>d.V.lv==3).length,'prioritaires'],[R.filter(d=>d.P[0]=='over').length,'au-dessus de la cote'],[R.filter(d=>d.P[0]=='under').length,'sous la cote'],[R.filter(d=>{const s=S[d.id]||{};const l=s.l||s.m;return l&&!s.r&&dd(l,today())>=3&&!['rdv','buy','no'].includes(d.S)}).length,'à relancer'],[R.filter(d=>d.S=='rdv'||d.S=='buy').length,'RDV / achats']].map(k=>'<div class="kpi"><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div>').join('');
 }
 function render(){
  if(!D.length)return;
