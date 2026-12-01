@@ -144,7 +144,7 @@ try{const f=JSON.parse(localStorage.getItem('prospCh2F')||'{}');ids.forEach(i=>{
 let cur=[];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dd=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
-const TPL0={t1:"Bonjour,\nVotre {modele} m'intéresse. Auriez-vous un moment pour qu'on en discute ensemble ?\nBonne journée,\nYassir",t2:"Bonjour,\nVotre {modele} m'intéresse. Auriez-vous un moment pour qu'on en discute ensemble ?\nBonne journée,\nYassir",t3:"Bonjour,\nJe me permets de revenir vers vous au sujet de votre {modele}. Est-elle toujours disponible ? Je reste disponible pour en discuter.\nBonne journée,\nYassir"};
+const TPL0={t1:"Bonjour,\nJe suis intéressé par votre {modele}. Auriez-vous un moment pour échanger de vive voix ?\nM. Groussin Yassir – ID Auto La Garnache",t2:"Bonjour,\nJe suis intéressé par votre {modele}. Auriez-vous un moment pour échanger de vive voix ?\nM. Groussin Yassir – ID Auto La Garnache",t3:"Bonjour,\nJe me permets de revenir vers vous au sujet de votre {modele}. Est-il toujours disponible ? Auriez-vous un moment pour échanger de vive voix ?\nM. Groussin Yassir – ID Auto La Garnache"};
 let TPL={...TPL0};try{TPL={...TPL0,...JSON.parse(localStorage.getItem('prospTpl')||'{}')}}catch(e){}
 ['t1','t2','t3'].forEach(k=>{const e=$('#'+k);e.value=TPL[k];e.addEventListener('input',()=>{TPL[k]=e.value;try{localStorage.setItem('prospTpl',JSON.stringify(TPL))}catch(x){}})});
 const fill=(t,d)=>t.replace(/\{modele\}/g,d.bl+' '+d.ml).replace(/\{annee\}/g,d.y).replace(/\{km\}/g,(d.km||0).toLocaleString('fr-FR')).replace(/\{prix\}/g,Math.round(d.p).toLocaleString('fr-FR')+' €');
